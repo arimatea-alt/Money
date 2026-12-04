@@ -28,6 +28,9 @@ button,input,select{font:inherit;color:inherit}
 .btn:active{transform:scale(.96)}
 .btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--onacc);border:0;font-weight:600}
 .btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.balh{display:flex;justify-content:space-between;align-items:center}
+.eye{border:0;background:none;color:var(--mut);cursor:pointer;padding:6px;border-radius:10px;display:grid;place-items:center;margin:-6px -6px -6px 0}
+.eye svg{width:22px;height:22px}
 .bal small,.mini small{color:var(--mut)}
 .bal strong{display:block;font-size:2rem;letter-spacing:-.02em;margin-top:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -84,10 +87,10 @@ input,select{background:var(--glass2);border:1px solid var(--bd);border-radius:1
 
   <div class="pane" id="tab-catat">
   <div class="srow" id="srow" hidden><p id="gsm" class="gsm"></p><button class="btn" id="openSheetC" hidden>Buka Spreadsheet</button></div>
-  <section class="glass bal"><small>Saldo bulan ini</small><strong id="sal">Rp0</strong></section>
+  <section class="glass bal"><div class="balh"><small>Saldo bulan ini</small><button class="eye" id="eye" type="button" aria-pressed="false" aria-label="Tampilkan saldo"></button></div><strong id="sal">Rp ••••••</strong></section>
   <div class="row">
-    <section class="glass mini"><small>Pemasukan</small><strong class="in" id="tin">Rp0</strong></section>
-    <section class="glass mini"><small>Pengeluaran</small><strong class="out" id="tout">Rp0</strong></section>
+    <section class="glass mini"><small>Pemasukan</small><strong class="in" id="tin">Rp ••••••</strong></section>
+    <section class="glass mini"><small>Pengeluaran</small><strong class="out" id="tout">Rp ••••••</strong></section>
   </div>
 
   <section class="glass">
@@ -148,7 +151,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 
-let S={tx:[],del:{}},handle=null,timer=null;
+let S={tx:[],del:{}},handle=null,timer=null,show=false;
 try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.tx)S={tx:r.tx,del:r.del||{}}}catch(e){}
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
@@ -247,7 +250,7 @@ function del(id){S.tx=S.tx.filter(t=>t.id!==id);S.del[id]=Date.now();save();rend
 function render(){
   const m=$('mon').value,list=S.tx.filter(t=>t.date.slice(0,7)===m).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
   const sum=k=>list.filter(t=>t.type===k).reduce((s,t)=>s+t.amount,0),i=sum('in'),o=sum('out');
-  $('tin').textContent=rp(i);$('tout').textContent=rp(o);$('sal').textContent=rp(i-o);
+  const mk=n=>show?rp(n):'Rp ••••••';$('tin').textContent=mk(i);$('tout').textContent=mk(o);$('sal').textContent=mk(i-o);
   const by={};list.filter(t=>t.type==='out').forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amount);
   const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=ent.length?ent[0][1]:1;
   $('chart').innerHTML=ent.length?ent.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${Math.max(4,v/mx*100)}%"></i><span>${rp(v)}</span></div>`).join(''):'<p class="empty">Belum ada pengeluaran bulan ini.</p>';
@@ -344,6 +347,12 @@ function gsInit(){
   else setGs('Belum terhubung. Isi link Web App dan kunci.');
 }
 
+/* Mata: sensor saldo, pemasukan, pengeluaran */
+const EYE={on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+ off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'};
+function eyeUI(){const e=$('eye');e.innerHTML=show?EYE.on:EYE.off;e.setAttribute('aria-pressed',show);e.setAttribute('aria-label',show?'Sembunyikan saldo':'Tampilkan saldo')}
+$('eye').onclick=()=>{show=!show;eyeUI();render()};
+
 /* Tab */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
@@ -352,7 +361,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
 });
 
 /* Mulai */
-$('mon').value=today().slice(0,7);$('dt').value=today();fillPay();sync();render();gsInit();thLabel();
+$('mon').value=today().slice(0,7);$('dt').value=today();fillPay();sync();render();gsInit();thLabel();eyeUI();
 setSt('Data tersimpan di browser ini. Ekspor secara berkala sebagai cadangan.');
 </script>
 </body>
